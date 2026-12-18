@@ -242,6 +242,22 @@ create policy lanc_excluir on public.lancamentos
     )
   );
 
+-- ---------- GRANTs ao papel authenticated (a camada básica) ----------
+-- O RLS acima é a camada FINA: decide, linha a linha, o que cada papel
+-- (mestre/cfo) pode ver e alterar. Mas antes do RLS o Postgres exige a
+-- camada BÁSICA: o GRANT de privilégio de tabela para o papel que chama
+-- a API. Sem estes GRANTs, o usuário até autentica no Supabase Auth,
+-- mas qualquer leitura morre com "permission denied for table ..."
+-- (erro 42501) — foi o que aconteceu no primeiro login real do app,
+-- porque o projeto foi criado SEM a opção "Grant API access to new
+-- tables automatically" do painel. Com os GRANTs abaixo, a porta da
+-- tabela abre para quem está logado (papel 'authenticated') e quem
+-- barra o que não pode continua sendo o RLS. Nada aqui libera a
+-- service_role, que segue fora deste desenho.
+grant select, insert, update, delete on public.controles to authenticated;
+grant select, update on public.perfis to authenticated;
+grant select, insert, update, delete on public.contas, public.categorias, public.centros_custo, public.lancamentos to authenticated;
+
 -- =====================================================================
 -- 6. Estruturas iniciais (só cadastros; ids fixos e legíveis)
 -- =====================================================================

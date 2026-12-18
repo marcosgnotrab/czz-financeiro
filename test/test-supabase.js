@@ -5,6 +5,9 @@
  *    mesmos nomes de campos (app.js <-> SQL consistentes);
  *  - o RLS está habilitado em todas as tabelas e as políticas cobrem
  *    a matriz Mestre × CFO (inclusive a exclusão de baixado só mestre);
+ *  - os GRANTs de tabela ao papel authenticated estão no schema (a
+ *    camada básica dos privilégios: sem eles o login autentica, mas
+ *    toda leitura morre com o erro 42501, como no 1º acesso real);
  *  - as estruturas iniciais do SQL são as mesmas do app (03 controles);
  *  - config.exemplo.js não contém segredo nenhum (só placeholders) e
  *    a service_role não aparece em nenhum arquivo do front;
@@ -76,6 +79,16 @@ check('perfis: escrita só de mestre',
   sql.includes("meu_papel() = 'mestre'"));
 check('autoria carimbada na inserção (criado_por = meu_usuario)',
   sqlMin.includes('criado_por = public.meu_usuario()'));
+
+console.log('=== GRANTs ao authenticated (camada básica dos privilégios) ===');
+check('grant completo em controles',
+  sqlMin.includes('grant select, insert, update, delete on public.controles to authenticated;'));
+check('grant select/update em perfis',
+  sqlMin.includes('grant select, update on public.perfis to authenticated;'));
+check('grant completo em contas/categorias/centros_custo/lancamentos',
+  sqlMin.includes('grant select, insert, update, delete on public.contas, public.categorias, public.centros_custo, public.lancamentos to authenticated;'));
+check('nenhum grant para service_role no schema',
+  !/^grant[^;]*service_role/m.test(sqlMin));
 
 console.log('=== Estruturas iniciais do SQL = as do app (03 controles) ===');
 const st = app.estadoInicial();
