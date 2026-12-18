@@ -1320,7 +1320,16 @@ function renderLoginRemoto() {
   el('login-ajuda').textContent =
     'Modo conectado: os dados ficam no Supabase e o acesso é pelo e-mail/senha ' +
     'criados no painel. Mestres: Marcos e Dilma. CFO (agentes): Alia e Mia.';
+  /* Restos do MODO LOCAL fora da tela conectada: o texto de "escolha o
+   * usuário e use a senha deste navegador", a caixa de privacidade do
+   * localStorage e o campo de confirmar senha (só existe no primeiro
+   * acesso local). O confirmar é um label.campo — e o CSS .campo tem
+   * display:block, que vence o atributo hidden; por isso ele some
+   * também pelo estilo inline. No modo local nada disto é tocado. */
+  el('login-intro').hidden = true;
+  el('login-privacidade').hidden = true;
   el('login-confirm-wrap').hidden = true;
+  el('login-confirm-wrap').style.display = 'none';
   el('login-btn').textContent = 'Entrar';
   el('login-erro').hidden = true;
 }

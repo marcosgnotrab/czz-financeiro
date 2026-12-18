@@ -24,7 +24,7 @@
     <div class="pj-form login-box">
       <p class="step-tag">Acesso restrito</p>
       <h2 id="login-titulo">Entrar</h2>
-      <p class="muted">Quatro usuários: os <strong>mestres</strong> Marcos e Dilma (donos, acesso total)
+      <p class="muted" id="login-intro">Quatro usuários: os <strong>mestres</strong> Marcos e Dilma (donos, acesso total)
         e as <strong>CFO</strong> Alia e Mia (lançamento e organização do dia a dia).
         Escolha o usuário e use a senha definida neste navegador.</p>
       <div id="login-users" class="login-users"></div>
@@ -37,7 +37,7 @@
       <p id="login-ajuda" class="muted"></p>
       <p id="login-erro" class="error" hidden></p>
       <p><button type="button" id="login-btn" class="btn-primary">Entrar</button></p>
-      <p class="privacy">🔒 Os dados financeiros ficam <strong>só neste navegador</strong>
+      <p class="privacy" id="login-privacidade">🔒 Os dados financeiros ficam <strong>só neste navegador</strong>
         (localStorage): nada é enviado a servidor nenhum. A senha é guardada como
         hash SHA-256 com sal. Faça backup na aba Backup (exportar JSON) com regularidade —
         sem backup e sem a senha, não há como recuperar os dados.</p>
