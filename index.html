@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#587060">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<title>CZZ Financeiro · 03 controles: CZZ, Marcos Galeno e Dilma Borges</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <img src="logo-concretizze.png" alt="Concretizze — Projetos e Construções" class="logo">
+  <div class="topbar-title">
+    <h1>CZZ Financeiro</h1>
+    <p>03 controles independentes, com vínculos · CZZ · Marcos Galeno · Dilma Borges</p>
+  </div>
+</header>
+
+<main>
+  <!-- Login / primeiro acesso -->
+  <section id="login-screen">
+    <div class="pj-form login-box">
+      <p class="step-tag">Acesso restrito</p>
+      <h2 id="login-titulo">Entrar</h2>
+      <p class="muted">Quatro usuários: os <strong>mestres</strong> Marcos e Dilma (donos, acesso total)
+        e as <strong>CFO</strong> Alia e Mia (lançamento e organização do dia a dia).
+        Escolha o usuário e use a senha definida neste navegador.</p>
+      <div id="login-users" class="login-users"></div>
+      <label class="campo"><span>Senha</span>
+        <input type="password" id="login-senha" autocomplete="current-password">
+      </label>
+      <label class="campo" id="login-confirm-wrap"><span>Confirmar a senha (primeiro acesso)</span>
+        <input type="password" id="login-confirm" autocomplete="new-password">
+      </label>
+      <p id="login-ajuda" class="muted"></p>
+      <p id="login-erro" class="error" hidden></p>
+      <p><button type="button" id="login-btn" class="btn-primary">Entrar</button></p>
+      <p class="privacy">🔒 Os dados financeiros ficam <strong>só neste navegador</strong>
+        (localStorage): nada é enviado a servidor nenhum. A senha é guardada como
+        hash SHA-256 com sal. Faça backup na aba Backup (exportar JSON) com regularidade —
+        sem backup e sem a senha, não há como recuperar os dados.</p>
+    </div>
+  </section>
+
+  <!-- App -->
+  <section id="app-screen" hidden>
+    <div class="toolbar">
+      <span class="muted">Usuário: <strong id="sessao-nome"></strong></span>
+      <span class="muted" id="sync-status"></span>
+      <button type="button" id="btn-sair" class="btn-secondary">Sair</button>
+    </div>
+
+    <nav class="controle-selector" aria-label="Escolher o controle financeiro">
+      <button type="button" class="controle-btn" data-controle="czz">Financeiro CZZ</button>
+      <button type="button" class="controle-btn" data-controle="marcos">Financeiro Marcos Galeno</button>
+      <button type="button" class="controle-btn" data-controle="dilma">Financeiro Dilma Borges</button>
+    </nav>
+    <p class="muted">Cada controle é independente (contas, categorias, lançamentos e totais próprios).
+      Os vínculos entre eles ficam no Encontro de Contas.</p>
+
+    <nav class="tabs">
+      <button type="button" class="tab active" data-aba="dashboard">Dashboard</button>
+      <button type="button" class="tab" data-aba="lancamentos">Lançamentos</button>
+      <button type="button" class="tab" data-aba="encontro">Encontro de Contas</button>
+      <button type="button" class="tab" data-aba="fechamento">Fechamento do mês</button>
+      <button type="button" class="tab" data-aba="cadastros">Cadastros</button>
+      <button type="button" class="tab" data-aba="backup">Backup e senha</button>
+    </nav>
+
+    <div id="view-dashboard"></div>
+    <div id="view-lancamentos" hidden></div>
+    <div id="view-encontro" hidden></div>
+    <div id="view-fechamento" hidden></div>
+    <div id="view-cadastros" hidden></div>
+
+    <div id="view-backup" hidden>
+      <h2>Backup, exportação e senha</h2>
+      <p class="warn">Os dados vivem apenas neste navegador. Exporte o backup JSON
+        com regularidade e guarde o arquivo em local seguro (ele contém os hashes
+        das senhas, nunca as senhas em texto). O backup JSON cobre os 03 controles
+        e os vínculos; o CSV sai do controle selecionado no topo.</p>
+      <p>
+        <button type="button" id="btn-export-json" class="btn-primary">Exportar backup completo (JSON)</button>
+        <button type="button" id="btn-export-csv" class="btn-secondary">Exportar lançamentos do controle atual (CSV)</button>
+      </p>
+      <p>
+        <label class="btn-secondary file-label">Importar backup (JSON)
+          <input type="file" id="input-import" accept=".json,application/json" hidden>
+        </label>
+        <span class="muted">Importar substitui todos os dados atuais pelos do arquivo.</span>
+      </p>
+      <h3>Trocar minha senha</h3>
+      <form id="form-senha" class="pj-form">
+        <label class="campo"><span>Senha atual</span>
+          <input type="password" id="senha-atual" required autocomplete="current-password"></label>
+        <label class="campo"><span>Nova senha (mínimo 6 caracteres)</span>
+          <input type="password" id="senha-nova" required autocomplete="new-password"></label>
+        <label class="campo"><span>Confirmar a nova senha</span>
+          <input type="password" id="senha-conf" required autocomplete="new-password"></label>
+        <p id="senha-msg" hidden></p>
+        <p><button type="submit" class="btn-primary">Trocar a senha</button></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>CZZ Financeiro · Concretizze — Projetos e Construções · Modo local: dados no seu navegador · Modo conectado: GitHub Pages + Supabase</footer>
+<!-- config.js é opcional: sem ele (ou vazio), o app roda 100% local.
+     Para ativar o Supabase, copie config.exemplo.js para config.js e
+     preencha URL + anon key do projeto. -->
+<script src="config.js"></script>
+<script src="supabase-client.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
