@@ -7,7 +7,7 @@
  *
  * Para forçar atualização geral, suba CACHE_VERSION.
  */
-var CACHE_VERSION = 'czz-financeiro-v2-20261218';
+var CACHE_VERSION = 'czz-financeiro-v3-20261218';
 var APP_FILES = [
   './',
   './index.html',

@@ -83,7 +83,7 @@ test/               suítes Node (rodam sem navegador e sem rede)
 ```
 node test/test-fase-a.js          # 60 verificações — base adaptada + papéis
 node test/test-tres-controles.js  # 86 verificações — 03 controles, vínculos, CFO, migração
-node test/test-supabase.js        # 50 verificações — schema/RLS/config (estático)
+node test/test-supabase.js        # 69 verificações — schema/RLS/config (estático) + importação remota
 ```
 
 Cobertura em destaque: isolamento de totais entre controles; o **caso real de R$ 219,00** (despesa CZZ paga pelo Marcos → a receber → baixa que zera sem virar receita); pró-labore CZZ→Marcos como transferência vinculada; empréstimo entre controles + baixa; edição sincronizada do par; exclusão do vínculo inteiro; matriz de permissões CFO×Mestre; autoria nos dois lados do vínculo; migração do estado de controle único; export/import preservando vínculos, autoria e comprovante; e a consistência estática entre o SQL e o modelo do app.

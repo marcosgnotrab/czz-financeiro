@@ -365,6 +365,31 @@ function salvarEstado(st) {
   }
 }
 
+/* Sync imediato e aguardado, sem debounce: cancela qualquer sync
+ * agendado — inclusive o de um estado ANTERIOR, cuja closure guarda o
+ * estado velho —, grava o estado localmente e envia ao Supabase na
+ * hora. Retorna true se sincronizou (ou se não há o que sincronizar:
+ * modo local ou sessão remota encerrada) e false se o envio falhou;
+ * o status no topo reflete o resultado e quem chama decide o aviso,
+ * sem fingir sucesso. Usado na importação de backup no modo remoto:
+ * esperar o debounce deixava a importação à mercê de um novo login,
+ * que cancelava o timer e baixava o estado antigo do banco por cima
+ * do importado — a importação "não aplicava nada", sem erro visível. */
+async function sincronizarEstadoAgora(st) {
+  storageSet(STORAGE_KEY, JSON.stringify(st));
+  if (!MODO_REMOTO || !window.CZZSupabase.logado()) return true;
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  try {
+    await window.CZZSupabase.sincronizar(st);
+    atualizarSyncStatus(true);
+    return true;
+  } catch (e) {
+    atualizarSyncStatus(false, e.message);
+    return false;
+  }
+}
+
 /* Migração v1 → v2: o estado da versão de controle único era todo da
  * CZZ — contas, categorias, centros e lançamentos ganham controleId
  * 'czz', os controles Marcos/Dilma nascem com a estrutura inicial e
@@ -450,6 +475,24 @@ function exportarJSON(st) {
   var copia = JSON.parse(JSON.stringify(st));
   copia.sessao = null;
   return JSON.stringify(copia, null, 2);
+}
+
+/* Decisão pura: qual sessão vale depois de importar um backup.
+ * - Modo remoto COM sessão do Supabase ativa: a sessão NÃO depende da
+ *   senha local — quem autentica é o Supabase Auth e os usuários do
+ *   estado importado não têm sal/hash local. Preserva a sessão se o
+ *   usuário continua existindo no estado importado. (Era aqui o bug:
+ *   exigir senha local derrubava o login a cada importação remota.)
+ * - Modo remoto SEM sessão remota ativa: nenhuma sessão.
+ * - Modo local: preserva só se o usuário da sessão antiga continua
+ *   existindo no backup E tem senha nele (comportamento histórico). */
+function sessaoPosImportacao(remoto, remotoLogado, sessaoAntiga, estadoNovo) {
+  if (!sessaoAntiga) return null;
+  if (remoto) {
+    if (!remotoLogado) return null;
+    return buscarUsuario(estadoNovo, sessaoAntiga) ? sessaoAntiga : null;
+  }
+  return usuarioTemSenha(estadoNovo, sessaoAntiga) ? sessaoAntiga : null;
 }
 
 /* ============================== Autenticação ============================== */
@@ -2053,12 +2096,29 @@ function ligarBackup() {
     var arq = this.files && this.files[0];
     if (!arq) return;
     var leitor = new FileReader();
-    leitor.onload = function () {
+    leitor.onload = async function () {
       try {
         var novo = importarEstado(String(leitor.result));
         var sessaoAntiga = S.sessao;
         S = novo;
-        S.sessao = sessaoAntiga && usuarioTemSenha(S, sessaoAntiga) ? sessaoAntiga : null;
+        S.sessao = sessaoPosImportacao(
+          MODO_REMOTO,
+          !!(MODO_REMOTO && window.CZZSupabase.logado()),
+          sessaoAntiga, S);
+        if (MODO_REMOTO && window.CZZSupabase.logado()) {
+          /* Remoto: a sessão vive no cliente Supabase, não na senha
+           * local — importar backup não derruba o login. E o estado
+           * importado precisa chegar ao banco NA HORA: sync imediato
+           * e aguardado, sem o debounce de salvarEstado (um novo
+           * login cancelaria o timer e baixaria o estado antigo do
+           * banco por cima do importado). */
+          var sincronizou = await sincronizarEstadoAgora(S);
+          if (S.sessao) renderApp(); else renderLogin();
+          alert(sincronizou
+            ? 'Backup importado e sincronizado com o Supabase.'
+            : 'Backup importado neste aparelho, mas a sincronização com o Supabase FALHOU — o erro aparece no status no topo da tela e os dados seguem salvos localmente. Não importe de novo antes de verificar.');
+          return;
+        }
         salvarEstado(S);
         if (S.sessao) renderApp(); else renderLogin();
         alert('Backup importado com sucesso.');
@@ -2156,8 +2216,10 @@ if (typeof module !== 'undefined' && module.exports) {
     VINCULO_TIPOS: VINCULO_TIPOS,
     estadoInicial: estadoInicial,
     carregarEstado: carregarEstado, salvarEstado: salvarEstado,
+    sincronizarEstadoAgora: sincronizarEstadoAgora,
     migrarEstado: migrarEstado,
     importarEstado: importarEstado, exportarJSON: exportarJSON,
+    sessaoPosImportacao: sessaoPosImportacao,
     gerarSal: gerarSal, sha256Hex: sha256Hex,
     buscarUsuario: buscarUsuario, usuarioTemSenha: usuarioTemSenha,
     definirSenha: definirSenha, verificarSenha: verificarSenha,

@@ -210,11 +210,17 @@ drop policy if exists lanc_leitura on public.lancamentos;
 create policy lanc_leitura on public.lancamentos
   for select using (public.meu_papel() in ('mestre', 'cfo'));
 drop policy if exists lanc_inserir on public.lancamentos;
+-- Inserir NÃO trava por autoria: criado_por/editado_por são dados de
+-- AUDITORIA (quem lançou/editou), não trava de escrita. O sync do app
+-- é de estado completo — ao salvar, cada usuário regravar linhas de
+-- autoria dos outros (ex.: a Alia importa a migração e o Marcos abre
+-- o app); exigir criado_por = quem grava derrubava essa sincronização
+-- cruzada com 42501 (visto ao vivo em 18/12/2026, no print do Marcos,
+-- e corrigido no projeto no mesmo dia — esta é a forma ao vivo). A
+-- fronteira do CFO continua onde sempre esteve: na policy de DELETE
+-- abaixo (CFO não exclui o que está baixado).
 create policy lanc_inserir on public.lancamentos
-  for insert with check (
-    public.meu_papel() in ('mestre', 'cfo')
-    and (criado_por is null or criado_por = public.meu_usuario())
-  );
+  for insert with check (public.meu_papel() in ('mestre', 'cfo'));
 drop policy if exists lanc_alterar on public.lancamentos;
 create policy lanc_alterar on public.lancamentos
   for update using (public.meu_papel() in ('mestre', 'cfo'))

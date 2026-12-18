@@ -77,8 +77,24 @@ check('exclusão de baixado considera vinculo_baixado',
   sqlMin.includes('vinculo_baixado = false'));
 check('perfis: escrita só de mestre',
   sql.includes("meu_papel() = 'mestre'"));
-check('autoria carimbada na inserção (criado_por = meu_usuario)',
-  sqlMin.includes('criado_por = public.meu_usuario()'));
+/* Policy de INSERT de lançamentos na forma AO VIVO (18/12/2026):
+ * autoria (criado_por) é dado de auditoria, NÃO trava de escrita —
+ * a condição criado_por = meu_usuario() bloqueava o sync de estado
+ * completo entre usuários (42501 ao vivo) e foi removida do projeto;
+ * o schema acompanha o banco. A fronteira do CFO segue no DELETE. */
+const blocoInserir = (sqlMin.match(
+  /create policy lanc_inserir[\s\S]*?\);/) || [''])[0];
+const blocoExcluir = (sqlMin.match(
+  /create policy lanc_excluir[\s\S]*?\);/) || [''])[0];
+check('lanc_inserir exige papel mestre/cfo',
+  blocoInserir.includes("meu_papel() in ('mestre', 'cfo')"));
+check('lanc_inserir NÃO contém condição de criado_por (autoria é auditoria, não trava)',
+  blocoInserir !== '' && !blocoInserir.includes('criado_por'));
+check('lanc_excluir mantém a fronteira: mestre livre, CFO barrado no baixado',
+  blocoExcluir.includes("meu_papel() = 'mestre'") &&
+  blocoExcluir.includes("meu_papel() = 'cfo'") &&
+  blocoExcluir.includes('vinculo_baixado = false') &&
+  blocoExcluir.includes('baixa_vinculo_id is null'));
 
 console.log('=== GRANTs ao authenticated (camada básica dos privilégios) ===');
 check('grant completo em controles',
@@ -121,6 +137,50 @@ const ocorrencias = (appJs.match(/function classificar/g) || []).length;
 checkEq('uma só função classificar no app.js', ocorrencias, 1);
 check('modo local continua sendo o padrão sem config',
   appJs.includes("var MODO_REMOTO = (typeof window !== 'undefined' && !!window.CZZSupabase);"));
+
+console.log('=== Importação de backup no modo remoto: sessão preservada ===');
+/* Bug de 18/12/2026: importar backup logado no Supabase derrubava a
+ * sessão (o handler exigia senha local, que no remoto não existe —
+ * quem autentica é o Supabase Auth) e o sync agendado por debounce
+ * era cancelado pelo login seguinte, que baixava o estado antigo do
+ * banco por cima: a importação não chegava ao banco, sem erro
+ * visível. A decisão da sessão pós-importação virou função pura. */
+const impSemSenha = app.importarEstado(app.exportarJSON(app.estadoInicial()));
+const stComSenha = app.estadoInicial();
+stComSenha.usuarios.forEach(u => {
+  if (u.id === 'marcos') { u.sal = 'sal-teste'; u.hash = 'hash-teste'; }
+});
+const impComSenha = app.importarEstado(app.exportarJSON(stComSenha));
+checkEq('remoto logado: sessão do CFO preservada mesmo sem senha local no backup',
+  app.sessaoPosImportacao(true, true, 'alia', impSemSenha), 'alia');
+checkEq('remoto logado: sessão do mestre também preservada',
+  app.sessaoPosImportacao(true, true, 'marcos', impSemSenha), 'marcos');
+checkEq('remoto sem sessão remota ativa: nenhuma sessão',
+  app.sessaoPosImportacao(true, false, 'alia', impSemSenha), null);
+checkEq('remoto logado sem sessão anterior: nenhuma sessão',
+  app.sessaoPosImportacao(true, true, null, impSemSenha), null);
+checkEq('remoto logado: usuário fora do estado importado não ganha sessão',
+  app.sessaoPosImportacao(true, true, 'fantasma', impSemSenha), null);
+checkEq('local: sessão preservada quando o usuário tem senha no backup',
+  app.sessaoPosImportacao(false, false, 'marcos', impComSenha), 'marcos');
+checkEq('local: sessão cai quando o usuário não tem senha no backup',
+  app.sessaoPosImportacao(false, false, 'marcos', impSemSenha), null);
+checkEq('local sem sessão anterior: nenhuma sessão',
+  app.sessaoPosImportacao(false, false, null, impComSenha), null);
+check('funções da correção exportadas para teste',
+  typeof app.sessaoPosImportacao === 'function' &&
+  typeof app.sincronizarEstadoAgora === 'function');
+
+console.log('=== Fiação da importação no app.js (regressão) ===');
+check('handler decide a sessão pela função pura',
+  appJs.includes('S.sessao = sessaoPosImportacao('));
+check('expressão antiga do bug não existe mais no handler',
+  !appJs.includes('sessaoAntiga && usuarioTemSenha(S, sessaoAntiga)'));
+check('importação remota sincroniza na hora, aguardando o envio',
+  appJs.includes('await sincronizarEstadoAgora(S)'));
+check('sync imediato existe e cancela o debounce pendente',
+  appJs.includes('async function sincronizarEstadoAgora') &&
+  appJs.includes('syncTimer = null'));
 
 console.log('');
 if (failures) {
