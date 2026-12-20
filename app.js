@@ -319,9 +319,10 @@ function storageGet(chave) {
     ? memoriaStorage[chave] : null;
 }
 function storageSet(chave, valor) {
-  try {
-    if (typeof localStorage !== 'undefined') { localStorage.setItem(chave, valor); return; }
-  } catch (e) { /* cai para memória */ }
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(chave, valor);
+    return;
+  }
   memoriaStorage[chave] = valor;
 }
 
@@ -340,6 +341,49 @@ function carregarEstado() {
  * é 100% local — os testes em Node rodam sempre no modo local. */
 var MODO_REMOTO = (typeof window !== 'undefined' && !!window.CZZSupabase);
 var syncTimer = null;
+var erroSalvamento = null;
+
+function atualizarIndicadorSalvamento(texto, falhou) {
+  if (typeof document === 'undefined') return;
+  var indicador = document.getElementById('save-status');
+  if (!indicador) return;
+  indicador.textContent = texto;
+  indicador.className = falhou ? 'save-status save-status-error' : 'save-status';
+}
+
+function salvarConcluido() {
+  erroSalvamento = null;
+  atualizarIndicadorSalvamento('Salvo às ' +
+    new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), false);
+  if (typeof document !== 'undefined') {
+    var banner = document.getElementById('save-error-banner');
+    if (banner) banner.hidden = true;
+  }
+}
+
+function mostrarErroSalvamento(erro, origem) {
+  erroSalvamento = erro || new Error('Falha desconhecida');
+  atualizarIndicadorSalvamento('Erro ao salvar — tente novamente', true);
+  if (typeof document === 'undefined') return;
+  var banner = document.getElementById('save-error-banner');
+  var mensagem = document.getElementById('save-error-message');
+  if (mensagem) {
+    mensagem.textContent = origem === 'local'
+      ? 'Não foi possível gravar os dados neste navegador. Confira o espaço disponível e tente novamente.'
+      : 'Não foi possível sincronizar os dados com o servidor. Confira sua conexão e tente novamente.';
+  }
+  if (banner) banner.hidden = false;
+}
+
+function gravarEstadoLocal(st) {
+  try {
+    storageSet(STORAGE_KEY, JSON.stringify(st));
+    return true;
+  } catch (e) {
+    mostrarErroSalvamento(e, 'local');
+    return false;
+  }
+}
 
 function atualizarSyncStatus(ok, detalhe) {
   if (typeof document === 'undefined') return;
@@ -352,17 +396,27 @@ function atualizarSyncStatus(ok, detalhe) {
 }
 
 function salvarEstado(st) {
-  storageSet(STORAGE_KEY, JSON.stringify(st));
+  if (!gravarEstadoLocal(st)) return false;
+  atualizarIndicadorSalvamento(erroSalvamento
+    ? 'Erro ao salvar — tentando novamente'
+    : 'Salvando…', !!erroSalvamento);
   if (MODO_REMOTO && window.CZZSupabase.logado()) {
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(function () {
-      window.CZZSupabase.sincronizar(st).then(function () {
+    syncTimer = setTimeout(async function () {
+      syncTimer = null;
+      try {
+        await window.CZZSupabase.sincronizar(st);
         atualizarSyncStatus(true);
-      }).catch(function (e) {
+        salvarConcluido();
+      } catch (e) {
         atualizarSyncStatus(false, e.message);
-      });
+        mostrarErroSalvamento(e, 'remoto');
+      }
     }, 600);
+  } else {
+    salvarConcluido();
   }
+  return true;
 }
 
 /* Sync imediato e aguardado, sem debounce: cancela qualquer sync
@@ -376,17 +430,60 @@ function salvarEstado(st) {
  * que cancelava o timer e baixava o estado antigo do banco por cima
  * do importado — a importação "não aplicava nada", sem erro visível. */
 async function sincronizarEstadoAgora(st) {
-  storageSet(STORAGE_KEY, JSON.stringify(st));
-  if (!MODO_REMOTO || !window.CZZSupabase.logado()) return true;
+  if (!gravarEstadoLocal(st)) return false;
+  atualizarIndicadorSalvamento(erroSalvamento
+    ? 'Erro ao salvar — tentando novamente'
+    : 'Salvando…', !!erroSalvamento);
+  if (!MODO_REMOTO || !window.CZZSupabase.logado()) {
+    salvarConcluido();
+    return true;
+  }
   clearTimeout(syncTimer);
   syncTimer = null;
   try {
     await window.CZZSupabase.sincronizar(st);
     atualizarSyncStatus(true);
+    salvarConcluido();
     return true;
   } catch (e) {
     atualizarSyncStatus(false, e.message);
+    mostrarErroSalvamento(e, 'remoto');
     return false;
+  }
+}
+
+function ligarIndicadorSalvamento() {
+  el('save-error-retry').addEventListener('click', function () {
+    salvarEstado(S);
+  });
+  el('save-error-export').addEventListener('click', function () {
+    baixarArquivo('czz-financeiro-backup-' + hojeISO() + '.json',
+      exportarJSON(S), 'application/json');
+  });
+}
+
+function atualizarMedidorArmazenamento() {
+  var resumo = el('local-storage-summary');
+  var medidor = el('local-storage-meter');
+  var aviso = el('local-storage-warning');
+  if (!resumo || !medidor || !aviso) return;
+  try {
+    var usado = 0;
+    for (var i = 0; i < localStorage.length; i++) {
+      var chave = localStorage.key(i);
+      var valor = localStorage.getItem(chave) || '';
+      usado += (chave.length + valor.length) * 2;
+    }
+    var limiteEstimado = 5 * 1024 * 1024;
+    var percentual = Math.round(usado / limiteEstimado * 100);
+    medidor.value = Math.min(percentual, 100);
+    resumo.textContent = 'Uso estimado: ' + (usado / 1024).toFixed(0) +
+      ' KB de 5 MB (' + percentual + '%).';
+    aviso.hidden = usado / limiteEstimado <= 0.8;
+  } catch (e) {
+    resumo.textContent = 'Não foi possível medir o armazenamento local neste navegador.';
+    medidor.value = 0;
+    aviso.hidden = true;
   }
 }
 
@@ -1443,6 +1540,7 @@ function renderApp() {
   el('view-fechamento').hidden = UI.aba !== 'fechamento';
   el('view-cadastros').hidden = UI.aba !== 'cadastros';
   el('view-backup').hidden = UI.aba !== 'backup';
+  if (UI.aba === 'backup') atualizarMedidorArmazenamento();
   if (UI.aba === 'dashboard') renderDashboard();
   if (UI.aba === 'lancamentos') renderLancamentos();
   if (UI.aba === 'encontro') renderEncontro();
@@ -2151,6 +2249,8 @@ function ligarBackup() {
 
 function init() {
   S = carregarEstado();
+  ligarIndicadorSalvamento();
+  salvarConcluido();
   UI.controleId = S.controleAtual || 'czz';
   el('login-btn').addEventListener('click', acaoLogin);
   el('login-senha').addEventListener('keydown', function (ev) {
@@ -2185,7 +2285,12 @@ function init() {
         salvarEstado(S);
         renderApp();
         atualizarSyncStatus(true);
-      }).catch(function () { renderLogin(); });
+      }).catch(function (e) {
+        renderLogin();
+        var erro = el('login-erro');
+        erro.textContent = 'Não foi possível carregar os dados do Supabase: ' + e.message;
+        erro.hidden = false;
+      });
     } else {
       renderLogin();
     }

@@ -62,6 +62,8 @@ Plano completo: `plano-czz-financeiro-20261218.md` (na pasta de arquivos do Marc
 
 Abra `index.html` no navegador (ou sirva a pasta com qualquer servidor estático). Sem `config.js`, roda em modo local. Para o modo conectado, siga o roteiro de ativação do plano.
 
+O indicador de salvamento fica sempre visível. Falhas locais ou de sync exibem um aviso fixo com exportação do estado atual e opção de nova tentativa. A aba **Backup e senha** mostra o uso local estimado e alerta acima de 80%.
+
 Estrutura:
 
 ```
@@ -84,7 +86,10 @@ test/               suítes Node (rodam sem navegador e sem rede)
 node test/test-fase-a.js          # 60 verificações — base adaptada + papéis
 node test/test-tres-controles.js  # 86 verificações — 03 controles, vínculos, CFO, migração
 node test/test-supabase.js        # 69 verificações — schema/RLS/config (estático) + importação remota
+node test/test-falha-salvamento.js # falha simulada, banner, indicador e exportação JSON
 ```
+
+O workflow `.github/workflows/ci.yml` executa todas as suítes em cada push e pull request.
 
 Cobertura em destaque: isolamento de totais entre controles; o **caso real de R$ 219,00** (despesa CZZ paga pelo Marcos → a receber → baixa que zera sem virar receita); pró-labore CZZ→Marcos como transferência vinculada; empréstimo entre controles + baixa; edição sincronizada do par; exclusão do vínculo inteiro; matriz de permissões CFO×Mestre; autoria nos dois lados do vínculo; migração do estado de controle único; export/import preservando vínculos, autoria e comprovante; e a consistência estática entre o SQL e o modelo do app.
 
