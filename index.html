@@ -16,7 +16,14 @@
     <h1>CZZ Financeiro</h1>
     <p>03 controles independentes, com vínculos · CZZ · Marcos Galeno · Dilma Borges</p>
   </div>
+  <p id="save-status" class="save-status" role="status" aria-live="polite">Salvando…</p>
 </header>
+
+<aside id="save-error-banner" class="save-error-banner" role="alert" hidden>
+  <p id="save-error-message"></p>
+  <button type="button" id="save-error-export" class="btn-primary">Exportar agora</button>
+  <button type="button" id="save-error-retry" class="btn-secondary">Tentar de novo</button>
+</aside>
 
 <main>
   <!-- Login / primeiro acesso -->
@@ -91,6 +98,10 @@
         </label>
         <span class="muted">Importar substitui todos os dados atuais pelos do arquivo.</span>
       </p>
+      <h3>Armazenamento local</h3>
+      <p id="local-storage-summary" class="muted">Medindo armazenamento…</p>
+      <progress id="local-storage-meter" max="100" value="0" aria-label="Uso estimado do armazenamento local"></progress>
+      <p id="local-storage-warning" class="warn" hidden>O armazenamento local está acima de 80%. Exporte um backup e libere espaço para evitar falhas ao salvar.</p>
       <h3>Trocar minha senha</h3>
       <form id="form-senha" class="pj-form">
         <label class="campo"><span>Senha atual</span>
