@@ -7,7 +7,7 @@
  *
  * Para forçar atualização geral, suba CACHE_VERSION.
  */
-var CACHE_VERSION = 'czz-financeiro-v3-20261218';
+var CACHE_VERSION = 'czz-financeiro-v4-20261220';
 var APP_FILES = [
   './',
   './index.html',
@@ -16,6 +16,10 @@ var APP_FILES = [
   './style.css',
   './manifest.json',
   './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png',
   './logo-concretizze.png'
 ];
 /* config.js NÃO entra no cache: ele liga/desliga o backend e precisa
